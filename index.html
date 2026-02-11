@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flight Simulator</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;500;700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="loading">
+        <div class="loading-content">
+            <h1>FLIGHT SIMULATOR</h1>
+            <p>Initializing systems...</p>
+            <div class="loading-bar">
+                <div class="loading-fill"></div>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <div id="hud">
+        <div class="hud-panel hud-left">
+            <div class="instrument">
+                <div class="instrument-label">AIRSPEED</div>
+                <div class="instrument-value" id="airspeed">0</div>
+                <div class="instrument-unit">KTS</div>
+            </div>
+            <div class="instrument">
+                <div class="instrument-label">ALTITUDE</div>
+                <div class="instrument-value" id="altitude">0</div>
+                <div class="instrument-unit">FT</div>
+            </div>
+            <div class="instrument">
+                <div class="instrument-label">V/S</div>
+                <div class="instrument-value" id="vspeed">0</div>
+                <div class="instrument-unit">FPM</div>
+            </div>
+        </div>
+
+        <div class="hud-panel hud-right">
+            <div class="instrument">
+                <div class="instrument-label">THROTTLE</div>
+                <div class="throttle-bar">
+                    <div class="throttle-fill" id="throttle-fill"></div>
+                </div>
+                <div class="instrument-value" id="throttle-val">0</div>
+                <div class="instrument-unit">%</div>
+            </div>
+            <div class="instrument">
+                <div class="instrument-label">HEADING</div>
+                <div class="instrument-value" id="heading">000</div>
+                <div class="instrument-unit">&deg;</div>
+            </div>
+        </div>
+
+        <div class="hud-center">
+            <canvas id="attitude-canvas" width="180" height="180"></canvas>
+        </div>
+
+        <!-- Crosshair -->
+        <div id="crosshair">
+            <div class="ch-h"></div>
+            <div class="ch-v"></div>
+            <div class="ch-dot"></div>
+        </div>
+
+        <!-- Weapon panel -->
+        <div class="hud-weapon" id="weapon-panel">
+            <div class="weapon-name" id="weapon-name">BOMBS</div>
+            <div class="weapon-ammo">x<span id="weapon-ammo">20</span></div>
+            <div class="weapon-hint">` swap &middot; click fire</div>
+        </div>
+
+        <!-- Score -->
+        <div class="hud-score" id="score-display">TARGETS: 0 / 12</div>
+
+        <!-- Lock indicator (positioned by JS) -->
+        <div id="lock-indicator">&#9674; LOCK</div>
+
+        <div class="hud-bottom">
+            <div class="status-item" id="gear-status">GEAR ▼ DOWN</div>
+            <div class="status-item" id="brake-status">BRK OFF</div>
+            <div class="status-item" id="stall-warning">⚠ STALL</div>
+        </div>
+
+        <div class="hud-top">
+            <div class="controls-help">
+                S/W: Pitch &middot; A/D: Yaw &middot; Q/E: Roll &middot; SHIFT/U: Throttle &middot; M: Gear &middot; B:
+                Brake &middot; Click: Fire &middot; `: Swap
+            </div>
+        </div>
+    </div>
+
+    <!-- Death overlay -->
+    <div id="death-overlay">
+        <div class="death-content">
+            <h2>CRASHED</h2>
+            <p>Restarting in <span id="death-timer">3</span>...</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="main.js"></script>
+</body>
+
+</html>
