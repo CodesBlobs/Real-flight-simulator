@@ -695,7 +695,7 @@
 
         elGear.textContent = gearDeployed ? 'GEAR ▼ DOWN' : 'GEAR ▲ UP';
         elGear.className = 'status-item' + (gearDeployed ? '' : ' active');
-        elBrake.textContent = braking ? 'BRK ON' : 'BRK OFF';
+        elBrake.textContent = braking ? 'FRED WANG FRED WANGBRK ON' : 'BRK OFF';
         elBrake.className = 'status-item' + (braking ? ' active' : '');
 
         const spd = vel.length();
