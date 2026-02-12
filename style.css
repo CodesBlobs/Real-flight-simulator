@@ -111,8 +111,13 @@ body {
 
 .hud-left {
     left: 24px;
-    top: 50%;
+    top: 40%;
     transform: translateY(-50%);
+}
+
+.hud-left-bottom {
+    left: 24px;
+    bottom: 100px;
 }
 
 .hud-right {
@@ -413,4 +418,225 @@ body {
     color: rgba(255, 255, 255, 0.7);
     margin-top: 1rem;
     letter-spacing: 0.2em;
+}
+
+/* ---- Multiplayer Lobby ---- */
+#mp-lobby {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    background: linear-gradient(135deg, rgba(10, 14, 26, 0.95) 0%, rgba(26, 30, 58, 0.95) 50%, rgba(10, 14, 26, 0.95) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(20px);
+}
+
+#mp-lobby.hidden {
+    display: none;
+}
+
+.lobby-content {
+    text-align: center;
+    max-width: 420px;
+    padding: 40px;
+    background: rgba(0, 10, 30, 0.6);
+    border: 1px solid rgba(0, 200, 255, 0.15);
+    border-radius: 20px;
+    backdrop-filter: blur(15px);
+}
+
+.lobby-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 2rem;
+    letter-spacing: 0.4em;
+    margin-bottom: 2rem;
+    background: linear-gradient(135deg, #00f5d4, #00bbf9, #9b5de5);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.lobby-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+}
+
+.lobby-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.15em;
+    padding: 12px 28px;
+    border: 1px solid rgba(0, 245, 212, 0.4);
+    background: rgba(0, 245, 212, 0.1);
+    color: #00f5d4;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    pointer-events: auto;
+}
+
+.lobby-btn:hover {
+    background: rgba(0, 245, 212, 0.25);
+    border-color: rgba(0, 245, 212, 0.7);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(0, 245, 212, 0.2);
+}
+
+.lobby-btn-secondary {
+    border-color: rgba(155, 93, 229, 0.4);
+    background: rgba(155, 93, 229, 0.1);
+    color: #9b5de5;
+}
+
+.lobby-btn-secondary:hover {
+    background: rgba(155, 93, 229, 0.25);
+    border-color: rgba(155, 93, 229, 0.7);
+    box-shadow: 0 4px 20px rgba(155, 93, 229, 0.2);
+}
+
+.room-code-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: rgba(0, 200, 255, 0.6);
+    letter-spacing: 0.3em;
+    margin-bottom: 8px;
+}
+
+.room-code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 3rem;
+    font-weight: 700;
+    color: #00f5d4;
+    letter-spacing: 0.5em;
+    margin-bottom: 1rem;
+    text-shadow: 0 0 30px rgba(0, 245, 212, 0.4);
+}
+
+.lobby-input {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.5rem;
+    letter-spacing: 0.4em;
+    text-align: center;
+    padding: 12px 20px;
+    width: 200px;
+    border: 1px solid rgba(0, 200, 255, 0.3);
+    background: rgba(0, 10, 30, 0.5);
+    color: #00f5d4;
+    border-radius: 10px;
+    outline: none;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+}
+
+.lobby-input:focus {
+    border-color: rgba(0, 245, 212, 0.6);
+    box-shadow: 0 0 15px rgba(0, 245, 212, 0.15);
+}
+
+.lobby-status {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.5);
+    letter-spacing: 0.15em;
+    margin: 12px 0;
+}
+
+.lobby-or {
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.25);
+    margin: 12px 0;
+}
+
+#lobby-players {
+    margin: 10px 0;
+}
+
+.lobby-player {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: #00bbf9;
+    padding: 4px 0;
+    letter-spacing: 0.1em;
+}
+
+/* ---- In-game Player list ---- */
+.hud-players {
+    position: absolute;
+    top: 16px;
+    left: 24px;
+    background: rgba(0, 10, 30, 0.55);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(0, 200, 255, 0.15);
+    border-radius: 8px;
+    padding: 10px 16px;
+    min-width: 160px;
+}
+
+.player-list-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: rgba(0, 200, 255, 0.7);
+    letter-spacing: 0.2em;
+    margin-bottom: 6px;
+}
+
+.player-entry {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: #00f5d4;
+    padding: 3px 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.player-entry .player-score {
+    color: #f77f00;
+}
+
+/* ---- Lock-on Mini-game ---- */
+#lockon-minigame {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    z-index: 15;
+    pointer-events: none;
+}
+
+#lockon-canvas {
+    border-radius: 50%;
+    border: 2px solid rgba(239, 71, 111, 0.4);
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.lockon-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: #ef476f;
+    letter-spacing: 0.2em;
+    margin-top: 8px;
+    animation: lockPulse 0.4s ease infinite alternate;
+}
+
+.lockon-progress-bar {
+    width: 160px;
+    height: 4px;
+    background: rgba(239, 71, 111, 0.15);
+    border-radius: 2px;
+    margin: 6px auto 0;
+    overflow: hidden;
+}
+
+.lockon-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ef476f, #ff8866);
+    border-radius: 2px;
+    transition: width 0.1s;
 }

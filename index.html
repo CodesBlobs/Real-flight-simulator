@@ -32,6 +32,9 @@
                 <div class="instrument-value" id="airspeed">0</div>
                 <div class="instrument-unit">KTS</div>
             </div>
+        </div>
+
+        <div class="hud-panel hud-left-bottom">
             <div class="instrument">
                 <div class="instrument-label">ALTITUDE</div>
                 <div class="instrument-value" id="altitude">0</div>
@@ -79,22 +82,63 @@
         </div>
 
         <!-- Score -->
-        <div class="hud-score" id="score-display">TARGETS: 0 / 12</div>
+        <div class="hud-score" id="score-display">TARGETS: 0 / 30</div>
+
+        <!-- Multiplayer player list -->
+        <div class="hud-players" id="player-list" style="display:none">
+            <div class="player-list-title">PLAYERS</div>
+            <div id="player-list-items"></div>
+        </div>
 
         <!-- Lock indicator (positioned by JS) -->
         <div id="lock-indicator">&#9674; LOCK</div>
 
+        <!-- Lock-on mini-game overlay -->
+        <div id="lockon-minigame" style="display:none">
+            <canvas id="lockon-canvas" width="200" height="200"></canvas>
+            <div class="lockon-label">ACQUIRING LOCK</div>
+            <div class="lockon-progress-bar">
+                <div class="lockon-progress-fill" id="lockon-fill"></div>
+            </div>
+        </div>
+
         <div class="hud-bottom">
             <div class="status-item" id="gear-status">GEAR ▼ DOWN</div>
             <div class="status-item" id="brake-status">BRK OFF</div>
+            <div class="status-item" id="nitro-status">NITRO [N] READY</div>
             <div class="status-item" id="stall-warning">⚠ STALL</div>
         </div>
 
         <div class="hud-top">
             <div class="controls-help">
                 S/W: Pitch &middot; A/D: Yaw &middot; Q/E: Roll &middot; SHIFT/U: Throttle &middot; M: Gear &middot; B:
-                Brake &middot; Click: Fire &middot; `: Swap
+                Brake &middot; N: Nitro &middot; Click: Fire &middot; `: Swap (Bombs/Missiles/Gun)
             </div>
+        </div>
+    </div>
+
+    <!-- Multiplayer lobby -->
+    <div id="mp-lobby">
+        <div class="lobby-content">
+            <h1 class="lobby-title">MULTIPLAYER</h1>
+            <div class="lobby-buttons">
+                <button id="btn-host" class="lobby-btn">HOST GAME</button>
+                <button id="btn-solo" class="lobby-btn lobby-btn-secondary">PLAY SOLO</button>
+            </div>
+            <div id="host-panel" style="display:none">
+                <div class="room-code-label">ROOM CODE</div>
+                <div class="room-code" id="room-code">----</div>
+                <div class="lobby-status" id="host-status">Waiting for players...</div>
+                <div id="lobby-players"></div>
+                <button id="btn-start" class="lobby-btn">START GAME</button>
+            </div>
+            <div id="join-panel" style="display:none">
+                <input id="join-code" class="lobby-input" placeholder="ENTER CODE" maxlength="4" autocomplete="off">
+                <button id="btn-join" class="lobby-btn">JOIN</button>
+                <div class="lobby-status" id="join-status"></div>
+            </div>
+            <div class="lobby-or">— or —</div>
+            <button id="btn-show-join" class="lobby-btn lobby-btn-secondary">JOIN GAME</button>
         </div>
     </div>
 
@@ -107,6 +151,7 @@
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <script src="main.js"></script>
 </body>
 
