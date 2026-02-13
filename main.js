@@ -1142,20 +1142,17 @@
         drawAttitude();
     }
 
-    // ─── MULTIPLAYER ───
-    let peer = null, isHost = false, isSolo = false;
-    const connections = {}; // peerId -> { conn, mesh, targetPos, targetQuat, name, score }
+    // ─── MULTIPLAYER (Socket.IO) ───
+    // ⬇️ SET THIS to your Railway server URL for deployment (e.g. 'https://your-app.up.railway.app')
+    // Leave as null for local development (connects to same origin)
+    const SERVER_URL = null;
+
+    let socket = null, isHost = false, isSolo = false;
+    const connections = {}; // peerId -> { mesh, targetPos, targetQuat, name, score }
     let myName = 'PILOT-' + Math.random().toString(36).substring(2, 5).toUpperCase();
     let mpScores = {}; // peerId -> score
     const SYNC_RATE = 1 / 15; // 15 Hz
     let syncTimer = 0;
-
-    function genRoomCode() {
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        let code = '';
-        for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
-        return code;
-    }
 
     function buildRemoteAircraft() {
         const g = new THREE.Group();
@@ -1203,18 +1200,72 @@
         peerData.mesh.userData.nameSprite.material.map.needsUpdate = true;
     }
 
-    function onPeerData(peerId, data) {
-        if (data.type === 'state') {
-            const c = connections[peerId];
-            if (!c) return;
+    function addRemotePlayer(peerId, name) {
+        if (connections[peerId]) return; // already exists
+        const mesh = buildRemoteAircraft();
+        mesh.position.set(0, 80, 400);
+        scene.add(mesh);
+        connections[peerId] = {
+            mesh,
+            targetPos: new THREE.Vector3(0, 80, 400),
+            targetQuat: new THREE.Quaternion(),
+            name: name || peerId.substring(0, 8),
+            score: 0
+        };
+        mpScores[peerId] = 0;
+        updateRemoteNameTag(connections[peerId], connections[peerId].name);
+        updatePlayerListUI();
+    }
+
+    function removeRemotePlayer(peerId) {
+        if (connections[peerId]) {
+            scene.remove(connections[peerId].mesh);
+            delete connections[peerId];
+            delete mpScores[peerId];
+            updatePlayerListUI();
+        }
+    }
+
+    function initSocket() {
+        socket = SERVER_URL ? io(SERVER_URL) : io();
+
+        socket.on('connect', () => {
+            console.log('Connected to server:', socket.id);
+        });
+
+        // Another player joined the room
+        socket.on('playerJoined', (data) => {
+            addRemotePlayer(data.id, data.name);
+            if (isHost) {
+                hostStatusEl.textContent = Object.keys(connections).length + ' player(s) connected';
+            }
+        });
+
+        // Another player left
+        socket.on('playerLeft', (data) => {
+            removeRemotePlayer(data.id);
+            if (isHost) {
+                hostStatusEl.textContent = Object.keys(connections).length + ' player(s) connected';
+            }
+        });
+
+        // Game state from remote player
+        socket.on('state', (data) => {
+            const c = connections[data.id];
+            if (!c) {
+                addRemotePlayer(data.id, data.name);
+                return;
+            }
             c.targetPos = new THREE.Vector3(data.px, data.py, data.pz);
             c.targetQuat = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
             if (data.name && data.name !== c.name) {
                 c.name = data.name;
                 updateRemoteNameTag(c, data.name);
             }
-        } else if (data.type === 'fire') {
-            // remote player fired a weapon — show projectile
+        });
+
+        // Remote weapon fire
+        socket.on('fire', (data) => {
             const pos = new THREE.Vector3(data.px, data.py, data.pz);
             const dir = new THREE.Vector3(data.dx, data.dy, data.dz);
             if (data.weapon === 0) {
@@ -1232,57 +1283,38 @@
                 const tgt = data.targetIdx >= 0 && targets[data.targetIdx] && targets[data.targetIdx].alive ? targets[data.targetIdx] : null;
                 projectiles.push({ mesh: g, type: 'missile', vel: dir.clone().multiplyScalar(MISSILE_SPEED), target: tgt, life: 10 });
             }
-        } else if (data.type === 'targetHit') {
+        });
+
+        // Remote target hit
+        socket.on('targetHit', (data) => {
             const t = targets[data.idx];
             if (t && t.alive) {
                 t.alive = false; t.mesh.visible = false;
                 createExplosion(t.pos.clone(), 2);
             }
-            mpScores[peerId] = (mpScores[peerId] || 0) + 1;
-        } else if (data.type === 'hello') {
-            const c = connections[peerId];
+            mpScores[data.id] = (mpScores[data.id] || 0) + 1;
+        });
+
+        // Remote player name update
+        socket.on('hello', (data) => {
+            const c = connections[data.id];
             if (c) { c.name = data.name; updateRemoteNameTag(c, data.name); }
-        }
-    }
-
-    function setupConnection(conn) {
-        const peerId = conn.peer;
-        conn.on('open', () => {
-            const mesh = buildRemoteAircraft();
-            mesh.position.set(0, 80, 400);
-            scene.add(mesh);
-            connections[peerId] = { conn, mesh, targetPos: new THREE.Vector3(0, 80, 400), targetQuat: new THREE.Quaternion(), name: peerId.substring(0, 8), score: 0 };
-            mpScores[peerId] = 0;
-            conn.send({ type: 'hello', name: myName });
-            updatePlayerListUI();
         });
-        conn.on('data', d => onPeerData(peerId, d));
-        conn.on('close', () => {
-            if (connections[peerId]) {
-                scene.remove(connections[peerId].mesh);
-                delete connections[peerId];
-                delete mpScores[peerId];
-                updatePlayerListUI();
-            }
-        });
-    }
 
-    function broadcastData(data) {
-        for (const pid in connections) {
-            const c = connections[pid];
-            if (c.conn && c.conn.open) c.conn.send(data);
-        }
+        // Host started the game
+        socket.on('gameStarted', () => {
+            startGame();
+        });
     }
 
     function sendState() {
-        const data = {
-            type: 'state',
+        if (!socket) return;
+        socket.emit('state', {
             px: aircraft.position.x, py: aircraft.position.y, pz: aircraft.position.z,
             qx: aircraft.quaternion.x, qy: aircraft.quaternion.y,
             qz: aircraft.quaternion.z, qw: aircraft.quaternion.w,
             name: myName
-        };
-        broadcastData(data);
+        });
     }
 
     function updateRemotePlayers(dt) {
@@ -1303,13 +1335,10 @@
                 t.alive = false; t.mesh.visible = false;
                 createExplosion(t.pos.clone(), 2);
                 score++;
-                if (!isSolo) broadcastData({ type: 'targetHit', idx: i });
+                if (!isSolo && socket) socket.emit('targetHit', { idx: i });
             }
         }
     }
-    // Patch the original — replace all calls
-    // We do this by redefining the function name reference
-    // Actually we just need to patch the function in the closure. Let's override via a reference:
 
     const elPlayerList = document.getElementById('player-list');
     const elPlayerItems = document.getElementById('player-list-items');
@@ -1355,19 +1384,12 @@
     });
 
     btnHost.addEventListener('click', () => {
-        const code = genRoomCode();
-        const peerId = 'flightsim-' + code;
-        peer = new Peer(peerId);
-        peer.on('open', () => {
-            roomCodeEl.textContent = code;
-            hostStatusEl.textContent = 'Waiting for players...';
-        });
-        peer.on('connection', conn => {
-            setupConnection(conn);
-            hostStatusEl.textContent = Object.keys(connections).length + ' player(s) connected';
-        });
-        peer.on('error', err => {
-            hostStatusEl.textContent = 'Error: ' + err.type;
+        initSocket();
+        socket.emit('createRoom', { name: myName }, (response) => {
+            if (response.code) {
+                roomCodeEl.textContent = response.code;
+                hostStatusEl.textContent = 'Waiting for players...';
+            }
         });
         isHost = true;
         hostPanel.style.display = 'block';
@@ -1378,7 +1400,7 @@
     });
 
     btnStart.addEventListener('click', () => {
-        broadcastData({ type: 'start' });
+        if (socket) socket.emit('startGame');
         startGame();
     });
 
@@ -1394,19 +1416,23 @@
         const code = joinCodeInput.value.toUpperCase().trim();
         if (code.length !== 4) { joinStatusEl.textContent = 'Enter a 4-char code'; return; }
         joinStatusEl.textContent = 'Connecting...';
-        peer = new Peer();
-        peer.on('open', () => {
-            const conn = peer.connect('flightsim-' + code);
-            setupConnection(conn);
-            conn.on('open', () => {
-                joinStatusEl.textContent = 'Connected! Waiting for host...';
-                conn.on('data', d => {
-                    if (d.type === 'start') startGame();
-                });
+        initSocket();
+        socket.on('connect', () => {
+            socket.emit('joinRoom', { code, name: myName }, (response) => {
+                if (response.error) {
+                    joinStatusEl.textContent = 'Failed: ' + response.error;
+                    return;
+                }
+                joinStatusEl.textContent = 'Connected! Waiting for host to start...';
+                // Add existing players
+                if (response.players) {
+                    for (const pid in response.players) {
+                        addRemotePlayer(pid, response.players[pid].name);
+                    }
+                }
+                // Send our name
+                socket.emit('hello', { name: myName });
             });
-        });
-        peer.on('error', err => {
-            joinStatusEl.textContent = 'Failed: ' + err.type;
         });
     });
 
@@ -1415,10 +1441,10 @@
     function fireWeaponMP() {
         if (ammo[currentWeapon] <= 0) return;
         _origFireWeapon();
-        if (!isSolo) {
+        if (!isSolo && socket) {
             const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(aircraft.quaternion);
-            broadcastData({
-                type: 'fire', weapon: currentWeapon,
+            socket.emit('fire', {
+                weapon: currentWeapon,
                 px: aircraft.position.x, py: aircraft.position.y, pz: aircraft.position.z,
                 dx: currentWeapon === 0 ? vel.x : fwd.x, dy: currentWeapon === 0 ? vel.y : fwd.y, dz: currentWeapon === 0 ? vel.z : fwd.z,
                 targetIdx: lockedTarget ? targets.indexOf(lockedTarget) : -1
@@ -1473,7 +1499,7 @@
         updatePlayerListUI();
 
         // sync state
-        if (!isSolo && peer) {
+        if (!isSolo && socket) {
             syncTimer += dt;
             if (syncTimer >= SYNC_RATE) {
                 syncTimer = 0;
