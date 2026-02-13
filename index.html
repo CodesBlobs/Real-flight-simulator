@@ -67,6 +67,11 @@
             <canvas id="attitude-canvas" width="180" height="180"></canvas>
         </div>
 
+        <!-- Radar -->
+        <div class="hud-radar">
+            <canvas id="radar-canvas" width="200" height="200"></canvas>
+        </div>
+
         <!-- Crosshair -->
         <div id="crosshair">
             <div class="ch-h"></div>
@@ -112,15 +117,49 @@
         <div class="hud-top">
             <div class="controls-help">
                 S/W: Pitch &middot; A/D: Yaw &middot; Q/E: Roll &middot; SHIFT/U: Throttle &middot; M: Gear &middot; B:
-                Brake &middot; N: Nitro &middot; Click: Fire &middot; `: Swap (Bombs/Missiles/Gun)
+                Brake &middot; N: Nitro &middot; Click: Fire &middot; `: Swap &middot; T: Chat
             </div>
+        </div>
+
+        <!-- Chat -->
+        <div id="chat-box" style="display:none">
+            <div id="chat-messages"></div>
+            <input id="chat-input" type="text" placeholder="Type a message..." maxlength="200" autocomplete="off">
         </div>
     </div>
 
     <!-- Multiplayer lobby -->
     <div id="mp-lobby">
         <div class="lobby-content">
-            <h1 class="lobby-title">MULTIPLAYER</h1>
+            <h1 class="lobby-title">FLIGHT SIMULATOR</h1>
+
+            <!-- Aircraft selection -->
+            <div class="plane-select">
+                <div class="plane-select-label">SELECT AIRCRAFT</div>
+                <div class="plane-select-grid">
+                    <button class="plane-option active" data-plane="fighter">
+                        <div class="plane-icon">✈</div>
+                        <div class="plane-name">F-22 RAPTOR</div>
+                        <div class="plane-desc">Stealth Fighter</div>
+                    </button>
+                    <button class="plane-option" data-plane="b2">
+                        <div class="plane-icon">🦅</div>
+                        <div class="plane-name">B-2 SPIRIT</div>
+                        <div class="plane-desc">Stealth Bomber</div>
+                    </button>
+                    <button class="plane-option" data-plane="boeing">
+                        <div class="plane-icon">🛫</div>
+                        <div class="plane-name">BOEING 747</div>
+                        <div class="plane-desc">Jumbo Jet</div>
+                    </button>
+                    <button class="plane-option" data-plane="cessna">
+                        <div class="plane-icon">🛩</div>
+                        <div class="plane-name">CESSNA 172</div>
+                        <div class="plane-desc">Light Aircraft</div>
+                    </button>
+                </div>
+            </div>
+
             <div class="lobby-buttons">
                 <button id="btn-host" class="lobby-btn">HOST GAME</button>
                 <button id="btn-solo" class="lobby-btn lobby-btn-secondary">PLAY SOLO</button>

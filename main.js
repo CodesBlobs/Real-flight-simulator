@@ -13,7 +13,7 @@
     const GEAR_H = 2, BRAKE_DECEL = 15, ROLL_FRIC = 0.03;
 
     // ─── COMBAT CONSTANTS ───
-    const BOMB_BLAST = 35, MISSILE_SPEED = 600, MISSILE_TURN = 15;
+    const BOMB_BLAST = 60, MISSILE_SPEED = 600, MISSILE_TURN = 15;
     const GUN_SPEED = 900, GUN_DAMAGE_RADIUS = 8, GUN_FIRE_RATE = 0.08; // 12.5 rounds/sec
     const NUM_TARGETS = 30, DEATH_DELAY = 3;
     const TARGET_TYPES = ['bunker', 'sam', 'radar', 'fuel', 'convoy', 'command'];
@@ -141,116 +141,40 @@
 
     // ─── AIRCRAFT ───
     let aircraft, propeller, gearGroup;
+
+    // ─── AIRCRAFT SELECTION ───
+    let selectedPlane = 'fighter';
+    document.querySelectorAll('.plane-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.plane-option').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedPlane = btn.dataset.plane;
+        });
+    });
+
     function buildAircraft() {
+        if (aircraft) scene.remove(aircraft);
         aircraft = new THREE.Group();
-        const bodyMat = new THREE.MeshPhongMaterial({ color: 0x6b7b8d, shininess: 90 });
-        const darkMat = new THREE.MeshPhongMaterial({ color: 0x2a2a2a, shininess: 40 });
-        const accentMat = new THREE.MeshPhongMaterial({ color: 0x4a5568, shininess: 60 });
-        const glassMat = new THREE.MeshPhongMaterial({ color: 0x66bbff, transparent: true, opacity: 0.5, shininess: 120 });
-        const glowMat = new THREE.MeshBasicMaterial({ color: 0x4488ff, transparent: true, opacity: 0.6 });
-
-        // ── FUSELAGE ── angular stealth body
-        const fuseGeo = new THREE.BoxGeometry(1.6, 0.9, 10);
-        aircraft.add(new THREE.Mesh(fuseGeo, bodyMat));
-        // nose — angular pointed
-        const noseGeo = new THREE.ConeGeometry(0.85, 4, 4);
-        noseGeo.rotateX(-Math.PI / 2); noseGeo.rotateY(Math.PI / 4);
-        const nose = new THREE.Mesh(noseGeo, bodyMat);
-        nose.position.z = -7; nose.scale.set(0.95, 0.55, 1);
-        aircraft.add(nose);
-        // radome tip
-        const radome = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.2, 4), darkMat);
-        radome.rotation.x = -Math.PI / 2; radome.rotation.y = Math.PI / 4;
-        radome.position.z = -9; radome.scale.set(1, 0.5, 1);
-        aircraft.add(radome);
-
-        // ── INTAKE ── DSI under nose
-        const intake = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 2.5), darkMat);
-        intake.position.set(0, -0.6, -4.5);
-        aircraft.add(intake);
-
-        // ── CANOPY ── bubble
-        const canopyGeo = new THREE.SphereGeometry(0.65, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-        const canopy = new THREE.Mesh(canopyGeo, glassMat);
-        canopy.position.set(0, 0.45, -3.5); canopy.scale.set(0.9, 0.5, 2.2);
-        aircraft.add(canopy);
-
-        // ── WINGS ── trapezoidal delta
-        for (let s = -1; s <= 1; s += 2) {
-            // main wing
-            const wGeo = new THREE.BufferGeometry();
-            const verts = new Float32Array([
-                0, 0, 1.5, s * 7, 0, -0.5, 0, 0, -1.5,  // top tri
-                0, -0.1, 1.5, s * 7, -0.1, -0.5, 0, -0.1, -1.5, // bottom tri
-                0, 0, 1.5, s * 7, 0, -0.5, 0, -0.1, 1.5,  // front
-                s * 7, 0, -0.5, s * 7, -0.1, -0.5, 0, -0.1, 1.5,
-                s * 7, 0, -0.5, 0, 0, -1.5, s * 7, -0.1, -0.5, // back
-                0, 0, -1.5, 0, -0.1, -1.5, s * 7, -0.1, -0.5,
-            ]);
-            wGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-            wGeo.computeVertexNormals();
-            aircraft.add(new THREE.Mesh(wGeo, bodyMat));
-            // nav light
-            const navLight = new THREE.Mesh(
-                new THREE.SphereGeometry(0.08, 6, 6),
-                new THREE.MeshBasicMaterial({ color: s === 1 ? 0x00ff00 : 0xff0000 })
-            );
-            navLight.position.set(s * 7, 0, -0.5);
-            aircraft.add(navLight);
+        switch (selectedPlane) {
+            case 'b2': buildB2Spirit(aircraft); break;
+            case 'boeing': buildBoeing747(aircraft); break;
+            case 'cessna': buildCessna(aircraft); break;
+            default: buildFighter(aircraft);
         }
-
-        // ── CANTED VERTICAL STABILIZERS ──
-        for (let s = -1; s <= 1; s += 2) {
-            const vGeo = new THREE.BufferGeometry();
-            const vv = new Float32Array([
-                0, 0, 0, -0.3, 2.5, 0, 1.2, 0, 0,
-                -0.3, 2.5, 0, 0.8, 2.2, 0, 1.2, 0, 0,
-            ]);
-            vGeo.setAttribute('position', new THREE.BufferAttribute(vv, 3));
-            vGeo.computeVertexNormals();
-            const vstab = new THREE.Mesh(vGeo, accentMat);
-            vstab.position.set(s * 1.2, 0.3, 5);
-            vstab.rotation.z = s * -0.25;
-            aircraft.add(vstab);
-        }
-
-        // ── HORIZONTAL STABILIZERS ──
-        for (let s = -1; s <= 1; s += 2) {
-            const hstab = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.08, 1.5), bodyMat);
-            hstab.position.set(s * 2.5, 0, 6.5);
-            aircraft.add(hstab);
-        }
-
-        // ── ENGINE EXHAUST + AFTERBURNER ──
-        const exGeo = new THREE.CylinderGeometry(0.5, 0.6, 1.5, 8);
-        exGeo.rotateX(Math.PI / 2);
-        aircraft.add(new THREE.Mesh(exGeo, darkMat)).position.set(0, 0, 7.5);
-        const abGeo = new THREE.ConeGeometry(0.4, 2.5, 8);
-        abGeo.rotateX(Math.PI / 2);
-        const afterburner = new THREE.Mesh(abGeo, glowMat);
-        afterburner.position.set(0, 0, 9);
-        afterburner.name = 'afterburner';
-        aircraft.add(afterburner);
-
-        // ── WEAPON PYLONS ──
-        const pylonMat = new THREE.MeshPhongMaterial({ color: 0x555555 });
-        const missileMat = new THREE.MeshPhongMaterial({ color: 0xcccccc, shininess: 60 });
-        const missileRedMat = new THREE.MeshPhongMaterial({ color: 0xdd3333 });
-        for (let s = -1; s <= 1; s += 2) {
-            const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.7), pylonMat);
-            pylon.position.set(s * 3.5, -0.5, 0); aircraft.add(pylon);
-            const mBody = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.8, 8), missileMat);
-            mBody.rotation.x = Math.PI / 2; mBody.position.set(s * 3.5, -0.85, 0); aircraft.add(mBody);
-            const mNose = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 8), missileRedMat);
-            mNose.rotation.x = -Math.PI / 2; mNose.position.set(s * 3.5, -0.85, -1.1); aircraft.add(mNose);
-        }
-
-        // propeller placeholder (jets don't have one, but keep reference)
+        // propeller
         propeller = new THREE.Group();
-        propeller.visible = false;
+        if (selectedPlane === 'cessna') {
+            for (let i = 0; i < 2; i++) {
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.2, 0.05), new THREE.MeshPhongMaterial({ color: 0x222222 }));
+                blade.rotation.z = i * Math.PI / 2;
+                propeller.add(blade);
+            }
+            propeller.position.z = -5;
+        } else {
+            propeller.visible = false;
+        }
         aircraft.add(propeller);
-
-        // ── LANDING GEAR ──
+        // gear
         gearGroup = new THREE.Group();
         const strutMat = new THREE.MeshPhongMaterial({ color: 0x555555, shininess: 40 });
         const tireMat = new THREE.MeshPhongMaterial({ color: 0x222222, shininess: 10 });
@@ -263,12 +187,221 @@
             const mt = new THREE.Mesh(tireGeo, tireMat); mt.rotation.y = Math.PI / 2; mt.position.set(s * 2, -2, 1); gearGroup.add(mt);
         }
         aircraft.add(gearGroup);
-
-        // ── SCALE 2x ──
         aircraft.scale.set(2, 2, 2);
-
         aircraft.position.set(0, GEAR_H, 400);
         scene.add(aircraft);
+    }
+
+    // ─── F-22 RAPTOR (original fighter) ───
+    function buildFighter(g) {
+        const bodyMat = new THREE.MeshPhongMaterial({ color: 0x6b7b8d, shininess: 90 });
+        const darkMat = new THREE.MeshPhongMaterial({ color: 0x2a2a2a, shininess: 40 });
+        const accentMat = new THREE.MeshPhongMaterial({ color: 0x4a5568, shininess: 60 });
+        const glassMat = new THREE.MeshPhongMaterial({ color: 0x66bbff, transparent: true, opacity: 0.5, shininess: 120 });
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0x4488ff, transparent: true, opacity: 0.6 });
+        const fuseGeo = new THREE.BoxGeometry(1.6, 0.9, 10);
+        g.add(new THREE.Mesh(fuseGeo, bodyMat));
+        const noseGeo = new THREE.ConeGeometry(0.85, 4, 4);
+        noseGeo.rotateX(-Math.PI / 2); noseGeo.rotateY(Math.PI / 4);
+        const nose = new THREE.Mesh(noseGeo, bodyMat);
+        nose.position.z = -7; nose.scale.set(0.95, 0.55, 1); g.add(nose);
+        const radome = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.2, 4), darkMat);
+        radome.rotation.x = -Math.PI / 2; radome.rotation.y = Math.PI / 4;
+        radome.position.z = -9; radome.scale.set(1, 0.5, 1); g.add(radome);
+        const intake = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 2.5), darkMat);
+        intake.position.set(0, -0.6, -4.5); g.add(intake);
+        const canopyGeo = new THREE.SphereGeometry(0.65, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+        const canopy = new THREE.Mesh(canopyGeo, glassMat);
+        canopy.position.set(0, 0.45, -3.5); canopy.scale.set(0.9, 0.5, 2.2); g.add(canopy);
+        for (let s = -1; s <= 1; s += 2) {
+            const wGeo = new THREE.BufferGeometry();
+            const verts = new Float32Array([
+                0, 0, 1.5, s * 7, 0, -0.5, 0, 0, -1.5,
+                0, -0.1, 1.5, s * 7, -0.1, -0.5, 0, -0.1, -1.5,
+                0, 0, 1.5, s * 7, 0, -0.5, 0, -0.1, 1.5,
+                s * 7, 0, -0.5, s * 7, -0.1, -0.5, 0, -0.1, 1.5,
+                s * 7, 0, -0.5, 0, 0, -1.5, s * 7, -0.1, -0.5,
+                0, 0, -1.5, 0, -0.1, -1.5, s * 7, -0.1, -0.5,
+            ]);
+            wGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+            wGeo.computeVertexNormals(); g.add(new THREE.Mesh(wGeo, bodyMat));
+            const navLight = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: s === 1 ? 0x00ff00 : 0xff0000 }));
+            navLight.position.set(s * 7, 0, -0.5); g.add(navLight);
+        }
+        for (let s = -1; s <= 1; s += 2) {
+            const vGeo = new THREE.BufferGeometry();
+            const vv = new Float32Array([0, 0, 0, -0.3, 2.5, 0, 1.2, 0, 0, -0.3, 2.5, 0, 0.8, 2.2, 0, 1.2, 0, 0]);
+            vGeo.setAttribute('position', new THREE.BufferAttribute(vv, 3));
+            vGeo.computeVertexNormals();
+            const vstab = new THREE.Mesh(vGeo, accentMat);
+            vstab.position.set(s * 1.2, 0.3, 5); vstab.rotation.z = s * -0.25; g.add(vstab);
+        }
+        for (let s = -1; s <= 1; s += 2) {
+            const hstab = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.08, 1.5), bodyMat);
+            hstab.position.set(s * 2.5, 0, 6.5); g.add(hstab);
+        }
+        const exGeo = new THREE.CylinderGeometry(0.5, 0.6, 1.5, 8); exGeo.rotateX(Math.PI / 2);
+        g.add(new THREE.Mesh(exGeo, darkMat)).position.set(0, 0, 7.5);
+        const abGeo = new THREE.ConeGeometry(0.4, 2.5, 8); abGeo.rotateX(Math.PI / 2);
+        const afterburner = new THREE.Mesh(abGeo, glowMat); afterburner.position.set(0, 0, 9); g.add(afterburner);
+        const pylonMat = new THREE.MeshPhongMaterial({ color: 0x555555 });
+        const missileMat = new THREE.MeshPhongMaterial({ color: 0xcccccc, shininess: 60 });
+        const missileRedMat = new THREE.MeshPhongMaterial({ color: 0xdd3333 });
+        for (let s = -1; s <= 1; s += 2) {
+            const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.7), pylonMat);
+            pylon.position.set(s * 3.5, -0.5, 0); g.add(pylon);
+            const mBody = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.8, 8), missileMat);
+            mBody.rotation.x = Math.PI / 2; mBody.position.set(s * 3.5, -0.85, 0); g.add(mBody);
+            const mNose = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.35, 8), missileRedMat);
+            mNose.rotation.x = -Math.PI / 2; mNose.position.set(s * 3.5, -0.85, -1.1); g.add(mNose);
+        }
+    }
+
+    // ─── B-2 SPIRIT (flying wing stealth bomber) ───
+    function buildB2Spirit(g) {
+        const bodyMat = new THREE.MeshPhongMaterial({ color: 0x1a1a2e, shininess: 40 });
+        const darkMat = new THREE.MeshPhongMaterial({ color: 0x111122, shininess: 20 });
+        const glassMat = new THREE.MeshPhongMaterial({ color: 0x335577, transparent: true, opacity: 0.4, shininess: 100 });
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0xff6622, transparent: true, opacity: 0.5 });
+        // center body — flat, wide
+        const center = new THREE.Mesh(new THREE.BoxGeometry(4, 0.8, 10), bodyMat);
+        g.add(center);
+        // cockpit bump
+        const cockpit = new THREE.Mesh(new THREE.SphereGeometry(1.2, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
+        cockpit.position.set(0, 0.4, -3); cockpit.scale.set(0.8, 0.3, 1.5); g.add(cockpit);
+        // swept wings — large triangular
+        for (let s = -1; s <= 1; s += 2) {
+            const wGeo = new THREE.BufferGeometry();
+            const verts = new Float32Array([
+                s * 2, 0, 3, s * 16, 0, 0, s * 2, 0, -3,
+                s * 2, -0.15, 3, s * 16, -0.15, 0, s * 2, -0.15, -3,
+                s * 2, 0, 3, s * 16, 0, 0, s * 2, -0.15, 3,
+                s * 16, 0, 0, s * 16, -0.15, 0, s * 2, -0.15, 3,
+                s * 16, 0, 0, s * 2, 0, -3, s * 16, -0.15, 0,
+                s * 2, 0, -3, s * 2, -0.15, -3, s * 16, -0.15, 0,
+            ]);
+            wGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+            wGeo.computeVertexNormals(); g.add(new THREE.Mesh(wGeo, bodyMat));
+            // wingtip — serrated trailing edge
+            const tipGeo = new THREE.BufferGeometry();
+            const tv = new Float32Array([
+                s * 14, 0, 0, s * 16, 0, 0, s * 15, 0, 3,
+                s * 14, -0.1, 0, s * 16, -0.1, 0, s * 15, -0.1, 3,
+            ]);
+            tipGeo.setAttribute('position', new THREE.BufferAttribute(tv, 3));
+            tipGeo.computeVertexNormals(); g.add(new THREE.Mesh(tipGeo, darkMat));
+        }
+        // W-shaped trailing edge notches
+        for (let s = -1; s <= 1; s += 2) {
+            const notch = new THREE.Mesh(new THREE.BoxGeometry(2, 0.08, 1), darkMat);
+            notch.position.set(s * 6, -0.1, 4); notch.rotation.y = s * 0.3; g.add(notch);
+        }
+        // engine exhausts (4 embedded)
+        for (let i = -1.5; i <= 1.5; i += 1) {
+            const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 1, 8), darkMat);
+            ex.rotation.x = Math.PI / 2; ex.position.set(i, -0.2, 5); g.add(ex);
+            const glow = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.5, 8), glowMat);
+            glow.rotation.x = Math.PI / 2; glow.position.set(i, -0.2, 6); g.add(glow);
+        }
+    }
+
+    // ─── BOEING 747 (jumbo jet) ───
+    function buildBoeing747(g) {
+        const bodyMat = new THREE.MeshPhongMaterial({ color: 0xf0f0f0, shininess: 100 });
+        const accent = new THREE.MeshPhongMaterial({ color: 0x1a5276, shininess: 60 });
+        const darkMat = new THREE.MeshPhongMaterial({ color: 0x333333, shininess: 40 });
+        const glassMat = new THREE.MeshPhongMaterial({ color: 0x66bbff, transparent: true, opacity: 0.4, shininess: 120 });
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0xff6600, transparent: true, opacity: 0.5 });
+        // fuselage — large cylinder
+        const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 24, 16), bodyMat);
+        fuse.rotation.x = Math.PI / 2; g.add(fuse);
+        // nose cone
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(1.8, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), bodyMat);
+        nose.rotation.x = Math.PI / 2; nose.position.z = -12; g.add(nose);
+        // 747 upper deck hump
+        const hump = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.8, 10, 12, 1, false, 0, Math.PI), bodyMat);
+        hump.rotation.x = Math.PI / 2; hump.rotation.z = Math.PI; hump.position.set(0, 0.6, -5); g.add(hump);
+        // tail cone
+        const tailCone = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5, 16), bodyMat);
+        tailCone.rotation.x = -Math.PI / 2; tailCone.position.z = 14.5; g.add(tailCone);
+        // stripe
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 24, 16, 1, true, -0.15, 0.3), accent);
+        stripe.rotation.x = Math.PI / 2; g.add(stripe);
+        // cockpit windows
+        const cockpitWin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 0.5), glassMat);
+        cockpitWin.position.set(0, 0.8, -11.5); g.add(cockpitWin);
+        // wings
+        for (let s = -1; s <= 1; s += 2) {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(18, 0.2, 3.5), bodyMat);
+            wing.position.set(s * 10, -0.5, 0); wing.rotation.z = s * -0.02; g.add(wing);
+            // winglet
+            const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2, 1.5), bodyMat);
+            winglet.position.set(s * 19, 0.5, 0); winglet.rotation.z = s * 0.2; g.add(winglet);
+        }
+        // 4 engines on pylons
+        const enginePos = [[-7, 's'], [-13, 's'], [7, 's'], [13, 's']];
+        for (const [ex] of enginePos) {
+            const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 2), darkMat);
+            pylon.position.set(ex, -1.5, -1); g.add(pylon);
+            const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.9, 3.5, 12), darkMat);
+            nacelle.rotation.x = Math.PI / 2; nacelle.position.set(ex, -2.2, -1); g.add(nacelle);
+            const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.2, 12), new THREE.MeshPhongMaterial({ color: 0x666666 }));
+            intake.rotation.x = Math.PI / 2; intake.position.set(ex, -2.2, -2.8); g.add(intake);
+            const glow = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2, 8), glowMat);
+            glow.rotation.x = Math.PI / 2; glow.position.set(ex, -2.2, 1); g.add(glow);
+        }
+        // vertical stabilizer
+        const vStab = new THREE.Mesh(new THREE.BoxGeometry(0.15, 7, 5), accent);
+        vStab.position.set(0, 5, 10); g.add(vStab);
+        // horizontal stabilizers
+        for (let s = -1; s <= 1; s += 2) {
+            const hStab = new THREE.Mesh(new THREE.BoxGeometry(6, 0.12, 2.5), bodyMat);
+            hStab.position.set(s * 3.5, 1.5, 13); g.add(hStab);
+        }
+    }
+
+    // ─── CESSNA 172 (light aircraft) ───
+    function buildCessna(g) {
+        const bodyMat = new THREE.MeshPhongMaterial({ color: 0xf5f5f5, shininess: 80 });
+        const accent = new THREE.MeshPhongMaterial({ color: 0xcc3333, shininess: 50 });
+        const darkMat = new THREE.MeshPhongMaterial({ color: 0x333333, shininess: 30 });
+        const glassMat = new THREE.MeshPhongMaterial({ color: 0x88ccff, transparent: true, opacity: 0.4, shininess: 100 });
+        // fuselage — small
+        const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.5, 7, 10), bodyMat);
+        fuse.rotation.x = Math.PI / 2; g.add(fuse);
+        // nose
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2, 10), bodyMat);
+        nose.rotation.x = -Math.PI / 2; nose.position.z = -4.5; g.add(nose);
+        // tail taper
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3, 10), bodyMat);
+        tail.rotation.x = Math.PI / 2; tail.position.z = 5; g.add(tail);
+        // stripe
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.52, 7, 10, 1, true, -0.2, 0.4), accent);
+        stripe.rotation.x = Math.PI / 2; g.add(stripe);
+        // windshield
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 1), glassMat);
+        windshield.position.set(0, 0.5, -2); windshield.rotation.x = -0.2; g.add(windshield);
+        // HIGH WING (Cessna signature)
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(14, 0.1, 2), bodyMat);
+        wing.position.set(0, 0.8, -0.5); g.add(wing);
+        // wing struts
+        for (let s = -1; s <= 1; s += 2) {
+            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3, 4), darkMat);
+            strut.position.set(s * 2.5, -0.3, -0.5); strut.rotation.z = s * 0.3; g.add(strut);
+        }
+        // wing tips — red
+        for (let s = -1; s <= 1; s += 2) {
+            const tip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 2), accent);
+            tip.position.set(s * 7.3, 0.8, -0.5); g.add(tip);
+        }
+        // horizontal tail
+        const hTail = new THREE.Mesh(new THREE.BoxGeometry(5, 0.08, 1.5), bodyMat);
+        hTail.position.set(0, 0.3, 6); g.add(hTail);
+        // vertical tail
+        const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 2), bodyMat);
+        vTail.position.set(0, 1.5, 5.5); g.add(vTail);
+        const rudder = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2, 1.5), accent);
+        rudder.position.set(0, 1.5, 6.2); g.add(rudder);
     }
 
     // ─── TARGETS ───
@@ -400,6 +533,22 @@
         for (let i = 0; i < NUM_TARGETS; i++) {
             const [tx, tz, type] = targetDefs[i];
             const g = buildTargetMesh(type);
+            // scale targets up 1.8x
+            g.scale.set(1.8, 1.8, 1.8);
+            // green beacon dot on top
+            const beacon = new THREE.Mesh(
+                new THREE.SphereGeometry(1.2, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 0.8 })
+            );
+            beacon.position.y = 18;
+            g.add(beacon);
+            // beacon glow ring
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(1.5, 2.2, 16),
+                new THREE.MeshBasicMaterial({ color: 0x00ff44, transparent: true, opacity: 0.3, side: THREE.DoubleSide })
+            );
+            ring.position.y = 18; ring.rotation.x = -Math.PI / 2;
+            g.add(ring);
             g.position.set(tx, 0, tz);
             scene.add(g);
             targets.push({ mesh: g, pos: new THREE.Vector3(tx, 3, tz), alive: true, type });
@@ -550,7 +699,7 @@
                         // guaranteed kill at exactly 5s
                         if (p.age > 5) {
                             createExplosion(tPos.clone(), 2.5);
-                            checkTargetHit(tPos, 30);
+                            checkTargetHit(tPos, 60);
                             // if target is a remote player, broadcast the kill
                             if (p.target.conn) {
                                 broadcastData({ type: 'playerKill', peerId: Object.keys(connections).find(k => connections[k] === p.target) });
@@ -1142,6 +1291,187 @@
         drawAttitude();
     }
 
+    // ─── RADAR ───
+    const radarCanvas = document.getElementById('radar-canvas');
+    const radarCtx = radarCanvas.getContext('2d');
+    const RADAR_SIZE = 200;
+    const RADAR_RANGE = 2000; // world units
+    let radarSweepAngle = 0;
+
+    function drawRadar() {
+        const cx = RADAR_SIZE / 2, cy = RADAR_SIZE / 2, r = RADAR_SIZE / 2 - 4;
+        radarCtx.clearRect(0, 0, RADAR_SIZE, RADAR_SIZE);
+
+        // background
+        radarCtx.beginPath();
+        radarCtx.arc(cx, cy, r, 0, Math.PI * 2);
+        radarCtx.fillStyle = 'rgba(0, 15, 0, 0.9)';
+        radarCtx.fill();
+
+        // grid circles
+        radarCtx.strokeStyle = 'rgba(0, 180, 0, 0.2)';
+        radarCtx.lineWidth = 0.5;
+        for (let i = 1; i <= 4; i++) {
+            radarCtx.beginPath();
+            radarCtx.arc(cx, cy, r * i / 4, 0, Math.PI * 2);
+            radarCtx.stroke();
+        }
+        // radial lines
+        for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+            radarCtx.beginPath();
+            radarCtx.moveTo(cx, cy);
+            radarCtx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+            radarCtx.stroke();
+        }
+
+        // sweep beam
+        radarSweepAngle += 0.03;
+        const grad = radarCtx.createConicalGradient ? null : null; // fallback
+        radarCtx.save();
+        radarCtx.beginPath();
+        radarCtx.moveTo(cx, cy);
+        radarCtx.arc(cx, cy, r, radarSweepAngle - 0.5, radarSweepAngle);
+        radarCtx.closePath();
+        const sweepGrad = radarCtx.createLinearGradient(
+            cx + Math.cos(radarSweepAngle - 0.5) * r, cy + Math.sin(radarSweepAngle - 0.5) * r,
+            cx + Math.cos(radarSweepAngle) * r, cy + Math.sin(radarSweepAngle) * r
+        );
+        sweepGrad.addColorStop(0, 'rgba(0, 255, 0, 0)');
+        sweepGrad.addColorStop(1, 'rgba(0, 255, 0, 0.3)');
+        radarCtx.fillStyle = sweepGrad;
+        radarCtx.fill();
+        radarCtx.restore();
+
+        if (!aircraft) return;
+        const px = aircraft.position.x;
+        const pz = aircraft.position.z;
+
+        // get heading for rotation
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(aircraft.quaternion);
+        const heading = Math.atan2(fwd.x, -fwd.z);
+
+        // draw targets (green)
+        for (const t of targets) {
+            if (!t.alive) continue;
+            const dx = t.pos.x - px;
+            const dz = t.pos.z - pz;
+            const dist = Math.sqrt(dx * dx + dz * dz);
+            if (dist > RADAR_RANGE) continue;
+            // rotate relative to heading
+            const cos = Math.cos(-heading), sin = Math.sin(-heading);
+            const rx = dx * cos - dz * sin;
+            const rz = dx * sin + dz * cos;
+            const sx = cx + (rx / RADAR_RANGE) * r;
+            const sy = cy + (rz / RADAR_RANGE) * r;
+            radarCtx.beginPath();
+            radarCtx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+            radarCtx.fillStyle = '#00ff44';
+            radarCtx.fill();
+        }
+
+        // draw other players (red)
+        for (const pid in connections) {
+            const peer = connections[pid];
+            if (!peer.mesh) continue;
+            const dx = peer.mesh.position.x - px;
+            const dz = peer.mesh.position.z - pz;
+            const dist = Math.sqrt(dx * dx + dz * dz);
+            if (dist > RADAR_RANGE) continue;
+            const cos = Math.cos(-heading), sin = Math.sin(-heading);
+            const rx = dx * cos - dz * sin;
+            const rz = dx * sin + dz * cos;
+            const sx = cx + (rx / RADAR_RANGE) * r;
+            const sy = cy + (rz / RADAR_RANGE) * r;
+            radarCtx.beginPath();
+            radarCtx.arc(sx, sy, 3, 0, Math.PI * 2);
+            radarCtx.fillStyle = '#ff3333';
+            radarCtx.fill();
+            // red diamond shape around dot
+            radarCtx.strokeStyle = '#ff3333';
+            radarCtx.lineWidth = 1;
+            radarCtx.beginPath();
+            radarCtx.moveTo(sx, sy - 5); radarCtx.lineTo(sx + 4, sy);
+            radarCtx.lineTo(sx, sy + 5); radarCtx.lineTo(sx - 4, sy);
+            radarCtx.closePath(); radarCtx.stroke();
+        }
+
+        // player indicator (center triangle pointing up)
+        radarCtx.fillStyle = '#ffffff';
+        radarCtx.beginPath();
+        radarCtx.moveTo(cx, cy - 5);
+        radarCtx.lineTo(cx - 3, cy + 3);
+        radarCtx.lineTo(cx + 3, cy + 3);
+        radarCtx.closePath();
+        radarCtx.fill();
+
+        // range text
+        radarCtx.fillStyle = 'rgba(0, 200, 0, 0.5)';
+        radarCtx.font = '8px monospace';
+        radarCtx.textAlign = 'center';
+        radarCtx.fillText(RADAR_RANGE + 'm', cx, RADAR_SIZE - 6);
+    }
+
+    // ─── CHAT ───
+    let chatOpen = false;
+    const chatMessages = [];
+    const chatBox = document.getElementById('chat-box');
+    const chatMsgs = document.getElementById('chat-messages');
+    const chatInput = document.getElementById('chat-input');
+
+    function addChatMessage(name, text, isSystem) {
+        chatMessages.push({ name, text, isSystem });
+        if (chatMessages.length > 50) chatMessages.shift();
+        renderChat();
+    }
+
+    function renderChat() {
+        if (!chatMsgs) return;
+        chatMsgs.innerHTML = chatMessages.map(m => {
+            if (m.isSystem) return `<div class="chat-msg system">${m.text}</div>`;
+            return `<div class="chat-msg"><span class="chat-name">${m.name}:</span> ${m.text}</div>`;
+        }).join('');
+        chatMsgs.scrollTop = chatMsgs.scrollHeight;
+    }
+
+    function toggleChat() {
+        chatOpen = !chatOpen;
+        if (chatBox) chatBox.style.display = chatOpen ? 'flex' : 'none';
+        if (chatOpen && chatInput) chatInput.focus();
+    }
+
+    function sendChat() {
+        if (!chatInput || !chatInput.value.trim()) return;
+        const text = chatInput.value.trim();
+        addChatMessage(myName, text, false);
+        if (socket) socket.emit('chat', { name: myName, text });
+        chatInput.value = '';
+        chatInput.focus();
+    }
+
+    // chat keyboard handling
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 't' || e.key === 'T') {
+            if (!chatOpen && !dead) {
+                e.preventDefault();
+                toggleChat();
+            }
+        }
+        if (e.key === 'Escape' && chatOpen) {
+            toggleChat();
+        }
+        if (e.key === 'Enter' && chatOpen) {
+            e.preventDefault();
+            sendChat();
+        }
+    });
+
+    // prevent game input while typing
+    if (chatInput) {
+        chatInput.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+        });
+    }
+
     // ─── MULTIPLAYER (Socket.IO) ───
     // ⬇️ SET THIS to your Railway server URL for deployment (e.g. 'https://your-app.up.railway.app')
     // Leave as null for local development (connects to same origin)
@@ -1154,29 +1484,15 @@
     const SYNC_RATE = 1 / 15; // 15 Hz
     let syncTimer = 0;
 
-    function buildRemoteAircraft() {
+    function buildRemoteAircraft(type) {
         const g = new THREE.Group();
-        const body = new THREE.MeshPhongMaterial({ color: 0xff8844, shininess: 80 });
-        const accent = new THREE.MeshPhongMaterial({ color: 0xe63946, shininess: 60 });
-        const dark = new THREE.MeshPhongMaterial({ color: 0x333333, shininess: 40 });
-        // simplified aircraft mesh
-        const fg = new THREE.CylinderGeometry(0.7, 0.5, 8, 12); fg.rotateX(Math.PI / 2);
-        g.add(new THREE.Mesh(fg, body));
-        const ng = new THREE.ConeGeometry(0.7, 2, 12); ng.rotateX(-Math.PI / 2);
-        const nose = new THREE.Mesh(ng, dark); nose.position.z = -5; g.add(nose);
-        const tg2 = new THREE.ConeGeometry(0.5, 2.5, 12); tg2.rotateX(Math.PI / 2);
-        const tail = new THREE.Mesh(tg2, body); tail.position.z = 5.25; g.add(tail);
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(12, 0.12, 1.8), body);
-        wing.position.set(0, -0.1, 0); g.add(wing);
-        for (let s = -1; s <= 1; s += 2) {
-            const tip = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 1.8), accent);
-            tip.position.set(s * 6.4, -0.1, 0); g.add(tip);
+        switch (type) {
+            case 'b2': buildB2Spirit(g); break;
+            case 'boeing': buildBoeing747(g); break;
+            case 'cessna': buildCessna(g); break;
+            default: buildFighter(g);
         }
-        g.add(new THREE.Mesh(new THREE.BoxGeometry(4, 0.08, 1.2), body)).position.set(0, 0.2, 5.5);
-        const vs = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.5, 1.8), body);
-        vs.position.set(0, 1.3, 5); g.add(vs);
-        const st = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 1.8), accent);
-        st.position.set(0, 2.2, 5); g.add(st);
+
         // nametag sprite
         const canvas2 = document.createElement('canvas');
         canvas2.width = 512; canvas2.height = 128;
@@ -1185,13 +1501,18 @@
         ctx2.textAlign = 'center'; ctx2.fillText('REMOTE', 256, 80);
         const tex = new THREE.CanvasTexture(canvas2);
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-        sprite.position.y = 6; sprite.scale.set(16, 4, 1); g.add(sprite);
+        sprite.position.y = 15;
+        sprite.scale.set(16, 4, 1);
+        g.add(sprite);
         g.userData.nameSprite = sprite;
         g.userData.nameCanvas = canvas2;
+
+        g.scale.set(2, 2, 2);
         return g;
     }
 
     function updateRemoteNameTag(peerData, name) {
+        if (!peerData.mesh || !peerData.mesh.userData.nameCanvas) return;
         const canvas2 = peerData.mesh.userData.nameCanvas;
         const ctx2 = canvas2.getContext('2d');
         ctx2.clearRect(0, 0, 512, 128);
@@ -1200,20 +1521,24 @@
         peerData.mesh.userData.nameSprite.material.map.needsUpdate = true;
     }
 
-    function addRemotePlayer(peerId, name) {
+    function addRemotePlayer(peerId, data) {
         if (connections[peerId]) return; // already exists
-        const mesh = buildRemoteAircraft();
+
+        const name = (typeof data === 'string') ? data : (data.name || peerId.substring(0, 8));
+        const type = (typeof data === 'object' && data.planeType) ? data.planeType : 'fighter';
+
+        const mesh = buildRemoteAircraft(type);
         mesh.position.set(0, 80, 400);
         scene.add(mesh);
         connections[peerId] = {
             mesh,
             targetPos: new THREE.Vector3(0, 80, 400),
             targetQuat: new THREE.Quaternion(),
-            name: name || peerId.substring(0, 8),
+            name: name,
             score: 0
         };
         mpScores[peerId] = 0;
-        updateRemoteNameTag(connections[peerId], connections[peerId].name);
+        updateRemoteNameTag(connections[peerId], name);
         updatePlayerListUI();
     }
 
@@ -1244,9 +1569,15 @@
         // Another player left
         socket.on('playerLeft', (data) => {
             removeRemotePlayer(data.id);
+            addChatMessage(null, 'A player left the game', true);
             if (isHost) {
                 hostStatusEl.textContent = Object.keys(connections).length + ' player(s) connected';
             }
+        });
+
+        // Chat messages
+        socket.on('chat', (data) => {
+            addChatMessage(data.name, data.text, false);
         });
 
         // Game state from remote player
@@ -1380,12 +1711,14 @@
 
     btnSolo.addEventListener('click', () => {
         isSolo = true;
+        buildAircraft();
         startGame();
     });
 
     btnHost.addEventListener('click', () => {
         initSocket();
-        socket.emit('createRoom', { name: myName }, (response) => {
+        buildAircraft();
+        socket.emit('createRoom', { name: myName, planeType: selectedPlane }, (response) => {
             if (response.code) {
                 roomCodeEl.textContent = response.code;
                 hostStatusEl.textContent = 'Waiting for players...';
@@ -1418,7 +1751,7 @@
         joinStatusEl.textContent = 'Connecting...';
         initSocket();
         socket.on('connect', () => {
-            socket.emit('joinRoom', { code, name: myName }, (response) => {
+            socket.emit('joinRoom', { code, name: myName, planeType: selectedPlane }, (response) => {
                 if (response.error) {
                     joinStatusEl.textContent = 'Failed: ' + response.error;
                     return;
@@ -1432,6 +1765,7 @@
                 }
                 // Send our name
                 socket.emit('hello', { name: myName });
+                buildAircraft();
             });
         });
     });
@@ -1496,6 +1830,7 @@
         updateRemotePlayers(dt);
         updateCamera();
         updateHUD();
+        drawRadar();
         updatePlayerListUI();
 
         // sync state

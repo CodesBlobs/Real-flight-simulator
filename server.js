@@ -35,10 +35,13 @@ io.on('connection', (socket) => {
         const code = genRoomCode();
         currentRoom = code;
         rooms[code] = { host: socket.id, players: {} };
-        rooms[code].players[socket.id] = { name: data.name || 'HOST' };
+        rooms[code].players[socket.id] = {
+            name: data.name || 'HOST',
+            planeType: data.planeType || 'fighter'
+        };
         socket.join(code);
         callback({ code });
-        console.log(`Room ${code} created by ${socket.id}`);
+        console.log(`Room ${code} created by ${socket.id} (${data.planeType})`);
     });
 
     socket.on('joinRoom', (data, callback) => {
@@ -48,13 +51,17 @@ io.on('connection', (socket) => {
             return;
         }
         currentRoom = code;
-        rooms[code].players[socket.id] = { name: data.name || 'PILOT' };
+        rooms[code].players[socket.id] = {
+            name: data.name || 'PILOT',
+            planeType: data.planeType || 'fighter'
+        };
         socket.join(code);
 
         // Tell everyone in the room about the new player
         socket.to(code).emit('playerJoined', {
             id: socket.id,
-            name: data.name || 'PILOT'
+            name: data.name || 'PILOT',
+            planeType: data.planeType || 'fighter'
         });
 
         // Tell the joiner about existing players
@@ -116,6 +123,15 @@ io.on('connection', (socket) => {
         socket.to(currentRoom).emit('hello', {
             id: socket.id,
             name: data.name
+        });
+    });
+
+    // Relay chat messages
+    socket.on('chat', (data) => {
+        if (!currentRoom) return;
+        socket.to(currentRoom).emit('chat', {
+            name: data.name,
+            text: data.text
         });
     });
 
