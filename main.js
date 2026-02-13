@@ -2,8 +2,12 @@
 // FLIGHT SIMULATOR — main.js
 // Aerodynamic physics + Combat system
 // ============================================
+import { SoundManager } from './sound.js';
+
 (function () {
     'use strict';
+
+    const sfx = new SoundManager();
 
     // ─── PHYSICS CONSTANTS ───
     const G = 9.81, RHO = 1.225, WING_AREA = 16.2, WING_SPAN = 11;
@@ -26,7 +30,7 @@
     let currentWeapon = 0;
     const weaponNames = ['BOMBS', 'MISSILES', 'GUN'];
     const ammo = [20, 20, 500];
-    let gunFireTimer = 0, mouseHeld = false;
+    let gunFireTimer = 0, mouseHeld = false, lockSoundTimer = 0;
     // Nitro boost
     let nitroActive = false, nitroFuel = 5.0, nitroCooldown = 0;
     const NITRO_DURATION = 5, NITRO_RECHARGE = 30, NITRO_MULTIPLIER = 3;
@@ -608,6 +612,7 @@
 
         if (currentWeapon === 0) {
             // BOMB
+            // sfx.play('drop');
             const mesh = new THREE.Mesh(
                 new THREE.SphereGeometry(0.5, 8, 6),
                 new THREE.MeshPhongMaterial({ color: 0x333333, shininess: 20 })
@@ -620,6 +625,7 @@
                 life: 15
             });
         } else if (currentWeapon === 1) {
+            sfx.play('missile');
             // MISSILE
             const g = new THREE.Group();
             const mb = new THREE.Mesh(
@@ -635,6 +641,7 @@
                 );
                 fin.position.set(s * 0.3, 0, 0.8); g.add(fin);
             }
+            g.position.copy(spawnPos);
             g.position.copy(aircraft.position.clone().add(fwd.clone().multiplyScalar(15)));
             scene.add(g);
             projectiles.push({
@@ -646,6 +653,8 @@
                 age: 0
             });
         } else if (currentWeapon === 2) {
+            sfx.play('shoot');
+            // GUN
             // GUN
             const bulletMesh = new THREE.Mesh(
                 new THREE.SphereGeometry(0.6, 6, 6),
@@ -771,6 +780,7 @@
 
     // ─── EXPLOSIONS ───
     function createExplosion(pos, size) {
+        sfx.play('explosion');
         const g = new THREE.Group();
         // fireball
         const ball = new THREE.Mesh(
@@ -1281,6 +1291,13 @@
                 elLock.style.display = 'block';
                 elLock.style.left = sx + 'px';
                 elLock.style.top = sy + 'px';
+
+                // Beep
+                lockSoundTimer += 0.016;
+                if (lockSoundTimer >= 0.2) {
+                    sfx.play('lock');
+                    lockSoundTimer = 0;
+                }
             } else {
                 elLock.style.display = 'none';
             }
@@ -1796,6 +1813,7 @@
         physics(dt);
         if (!dead) {
             propeller.rotation.z += throttle * 40 * dt;
+            sfx.setEngineThrottle(throttle);
             updateLockOn(dt);
 
             // Gun auto-fire
